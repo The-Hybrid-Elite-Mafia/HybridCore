@@ -61,7 +61,7 @@ def build_one(job, args, includes, link):
     obj = args.work / f"{job['view']}.o"
     arch = ["-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=11.0"]
     inc = sum((["-I", i] for i in includes), [])
-    compile_cmd = ["xcrun", "clang++", "-std=c++20", "-O2", "-w", *arch, *inc,
+    compile_cmd = ["xcrun", "clang++", "-std=c++2b", "-O2", "-w", *arch, *inc,
                    f"-DSMTG_AUCocoaUIBase_CLASS_NAME={job['view']}", "-DSMTG_AUWRAPPER_USES_AUSDK",
                    "-DCA_USE_AUDIO_PLUGIN_ONLY=0", "-DRELEASE=1",
                    "-c", str(args.view_source), "-o", str(obj)]

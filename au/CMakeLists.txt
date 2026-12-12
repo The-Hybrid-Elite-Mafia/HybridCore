@@ -23,7 +23,7 @@ set(HEM_AUSDK_DIR "${hem_audiounitsdk_SOURCE_DIR}")
 file(GLOB HEM_AUSDK_SOURCES "${HEM_AUSDK_DIR}/src/AudioUnitSDK/*.cpp")
 add_library(hem_ausdk STATIC ${HEM_AUSDK_SOURCES})
 target_include_directories(hem_ausdk PUBLIC "${HEM_AUSDK_DIR}/include")
-target_compile_features(hem_ausdk PUBLIC cxx_std_20)
+target_compile_features(hem_ausdk PUBLIC cxx_std_23)
 target_compile_options(hem_ausdk PRIVATE -w)
 
 add_library(hem_auwrapper STATIC
@@ -38,7 +38,7 @@ target_compile_definitions(hem_auwrapper PRIVATE
     CA_USE_AUDIO_PLUGIN_ONLY=0
     $<$<CONFIG:Release>:RELEASE=1>
     $<$<CONFIG:Debug>:DEVELOPMENT=1>)
-target_compile_features(hem_auwrapper PRIVATE cxx_std_20)
+target_compile_features(hem_auwrapper PRIVATE cxx_std_23)
 target_compile_options(hem_auwrapper PRIVATE -w)
 target_link_libraries(hem_auwrapper PUBLIC hem_ausdk sdk_hosting)
 
