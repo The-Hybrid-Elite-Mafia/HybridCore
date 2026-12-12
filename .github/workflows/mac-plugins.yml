@@ -38,9 +38,43 @@ jobs:
             codesign -dv "$b" 2>&1 | grep -E "Identifier|Signature" || true
           done
 
+      - name: Audio Units (one .component per plug-in)
+        run: |
+          set -e
+          python3 tools/mac/make-au-components.py --vst3 build-mac/VST3/Release --build build-mac \
+              --out build-mac/Components --list build-mac/au-list.tsv
+
+      - name: auval (Apple's Audio Unit validator) on every component
+        run: |
+          set +e
+          sudo mkdir -p /Library/Audio/Plug-Ins/VST3 ~/Library/Audio/Plug-Ins/Components
+          sudo cp -R build-mac/VST3/Release/*.vst3 /Library/Audio/Plug-Ins/VST3/
+          cp -R build-mac/Components/*.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null; sleep 3
+          auval -a | grep -c HEMm | xargs echo "registered HEM components:"
+          pass=0; fail=0
+          while IFS=$'\t' read -r type sub manu name; do
+            if auval -strict -v "$type" "$sub" "$manu" > "build-mac/auval-$sub.log" 2>&1; then
+              pass=$((pass+1)); echo "PASS $name"
+            else
+              fail=$((fail+1)); echo "FAIL $name"; tail -25 "build-mac/auval-$sub.log"
+            fi
+          done < build-mac/au-list.tsv
+          echo "auval: $pass passed, $fail failed"
+          [ "$fail" -eq 0 ]
+
+      - name: Upload Audio Units
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HEM-HybridCore-Mac-AU
+          path: build-mac/Components
+          if-no-files-found: warn
+
       - name: Upload plug-ins
         uses: actions/upload-artifact@v4
         with:
           name: HEM-HybridCore-Mac-VST3
           path: build-mac/VST3/Release/*.vst3
           if-no-files-found: error
+        if: always()

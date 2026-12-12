@@ -24,6 +24,11 @@ FetchContent_Declare(vst3sdk
     GIT_SUBMODULES base cmake pluginterfaces public.sdk
     GIT_PROGRESS   FALSE)
 FetchContent_MakeAvailable(vst3sdk)
+if(APPLE)
+    # The SDK sets this only inside its own folder; smtg_add_vst3plugin needs it here to add the Mac entry
+    # point (macmain.cpp: bundleEntry / bundleExit, which every Mac VST3 must export).
+    set(public_sdk_SOURCE_DIR "${vst3sdk_SOURCE_DIR}/public.sdk")
+endif()
 
 smtg_add_vst3plugin(HybridCoreVST3 PACKAGE_NAME "The Hybrid Core" SOURCES_LIST src/HybridCoreVst3.cpp)
 set_target_properties(HybridCoreVST3 PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
@@ -67,5 +72,10 @@ target_include_directories(HemWave SYSTEM PRIVATE "${vst3sdk_SOURCE_DIR}")
 target_compile_definitions(HemWave PRIVATE HC_VERSION_STR="${PROJECT_VERSION}")
 target_link_libraries(HemWave PRIVATE sdk hc::synth hc::ui)
 hc_add_faceplate_resources(HemWave)
+
+# macOS: the Audio Unit wrapper parts (each plug-in's .component is made by tools/mac/make-au-components.py).
+if(APPLE)
+    add_subdirectory("${PROJECT_SOURCE_DIR}/au" "${CMAKE_BINARY_DIR}/au")
+endif()
 
 message(STATUS "[HybridCore] VST3 plug-in enabled (SDK ${vst3sdk_SOURCE_DIR})")
