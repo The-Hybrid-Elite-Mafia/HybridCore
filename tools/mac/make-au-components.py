@@ -100,6 +100,9 @@ def build_one(job, args, includes, link):
             "sandboxSafe": True,
             "tags": ["Synthesizer"] if job["type"] == "aumu" else ["Effects"],
         }],
+        # The HEM plug-ins are stereo: effects 2 in / 2 out, instruments 0 in / 2 out.
+        "AudioUnit SupportedNumChannels": [{"Inputs": "0", "Outputs": "2"}] if job["type"] == "aumu"
+                                          else [{"Inputs": "2", "Outputs": "2"}],
         "VST3 Plug-in": job["vst3"],
         "HEM VST3 Class": job["name"],
         "HEM Cocoa View": job["view"],
