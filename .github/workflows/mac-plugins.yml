@@ -1,0 +1,46 @@
+name: Mac plug-ins (VST3 + AU)
+
+# HEM Suite, HEM WAVE and The Hybrid Core as Mac plug-ins: one universal binary (Apple silicon + Intel).
+# Public repository: macOS runners cost nothing. The Steinberg validator runs after every plug-in links.
+on:
+  push:
+    branches: [mac-plugins]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: Build + validate on macOS
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S . -B build-mac -DCMAKE_BUILD_TYPE=Release -DHC_BUILD_VST3=ON
+
+      - name: Build (the VST3 validator runs after each plug-in links)
+        run: |
+          set -o pipefail
+          cmake --build build-mac --config Release -j 3 2>&1 | tee build-mac/build.log
+
+      - name: Validator results
+        run: grep -E "\[(Name|Vendor)\]|Result:|tests passed|tests failed" build-mac/build.log || true
+
+      - name: Universal binaries + ad-hoc signature
+        run: |
+          set -e
+          for b in build-mac/VST3/Release/*.vst3; do
+            codesign --force --deep -s - "$b"
+            lipo -info "$b"/Contents/MacOS/*
+            codesign -dv "$b" 2>&1 | grep -E "Identifier|Signature" || true
+          done
+
+      - name: Upload plug-ins
+        uses: actions/upload-artifact@v4
+        with:
+          name: HEM-HybridCore-Mac-VST3
+          path: build-mac/VST3/Release/*.vst3
+          if-no-files-found: error

@@ -20,13 +20,13 @@
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/vsttypes.h"
 #include "public.sdk/source/common/pluginview.h"
+#include "PluginPlatform.hpp"
 #include "ScalableView.hpp"
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstaudioeffect.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 #include "public.sdk/source/vst/vstparameters.h"
 
-#include <windows.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -265,14 +265,6 @@ private:
 };
 
 // ---- faceplate --------------------------------------------------------------------------
-std::filesystem::path bundleResources() {
-    HMODULE m = nullptr;
-    ::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                         reinterpret_cast<LPCWSTR>(&bundleResources), &m);
-    wchar_t buf[MAX_PATH * 4];
-    const DWORD n = ::GetModuleFileNameW(m, buf, static_cast<DWORD>(std::size(buf)));
-    return std::filesystem::path(std::wstring(buf, n)).parent_path().parent_path() / "Resources";
-}
 
 // Panel parameter i: synth parameters 0..kParamCount-1, then the preset list.
 ui::PanelSpec waveSpec() {
@@ -340,12 +332,12 @@ public:
     WaveView(const ui::PanelSpec& spec, ui::PanelHost& host)
         : ScalableView(baseW(spec), baseH(spec), ui::FxPanelWindow::defaultScale(spec)), spec_(spec), host_(host) {}
     tresult PLUGIN_API isPlatformTypeSupported(FIDString type) SMTG_OVERRIDE {
-        return std::strcmp(type, kPlatformTypeHWND) == 0 ? kResultTrue : kResultFalse;
+        return std::strcmp(type, vst3view::kNativeViewType) == 0 ? kResultTrue : kResultFalse;
     }
     void attachedToParent() SMTG_OVERRIDE {
         std::string err;
-        if (!window_.openChild(systemWindow, spec_, host_, bundleResources(), scale(), &err))
-            ::OutputDebugStringA(("HEM WAVE: faceplate failed: " + err + "\n").c_str());
+        if (!window_.openChild(systemWindow, spec_, host_, vst3view::bundleResources(), scale(), &err))
+            vst3view::logLine("HEM WAVE: faceplate failed: " + err);
         else
             window_.resize(rect.getWidth(), rect.getHeight());   // exactly the size the host was given
     }

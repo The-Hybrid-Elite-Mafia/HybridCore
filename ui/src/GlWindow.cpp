@@ -408,6 +408,17 @@ float GlWindow::dpiScale() const noexcept {
     return impl_->hwnd ? static_cast<float>(::GetDpiForWindow(impl_->hwnd)) / 96.0f : 1.0f;
 }
 bool  GlWindow::minimized() const noexcept { return impl_->hwnd && ::IsIconic(impl_->hwnd); }
+float GlWindow::backingScale() const noexcept { return 1.0f; }   // child sizes are already physical pixels
+
+bool GlWindow::workArea(int& width, int& height, float& displayScale) noexcept {
+    RECT work{};
+    if (!::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0) || work.right <= work.left || work.bottom <= work.top) return false;
+    width = work.right - work.left;
+    height = work.bottom - work.top;
+    const UINT dpi = ::GetDpiForSystem();
+    displayScale = dpi ? static_cast<float>(dpi) / 96.0f : 1.0f;
+    return true;
+}
 void* GlWindow::nativeHandle() const noexcept { return impl_->hwnd; }
 
 } // namespace hc::ui

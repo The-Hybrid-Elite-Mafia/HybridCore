@@ -28,7 +28,7 @@ public:
 
     // Pixel size the panel wants at a given scale (pixels per panel design unit).
     static void sizeFor(const PanelSpec& spec, float scale, int& width, int& height);
-    // Scale for an editor on this computer: ~0.45 px per frame pixel at 100 % Windows scaling, smaller if
+    // Scale for an editor on this computer: ~0.45 px per frame pixel at 100 % Windows scaling (macOS: points), smaller if
     // the panel would not fit on the screen (keeps 10 % of the work area free).
     [[nodiscard]] static float defaultScale(const PanelSpec& spec) noexcept;
 
@@ -64,7 +64,8 @@ private:
     const PanelSpec* spec_ = nullptr;
     PanelHost*       host_ = nullptr;
     Canvas canvas_;
-    int    w_ = 0, h_ = 0;
+    int    w_ = 0, h_ = 0;          // drawable pixels
+    int    hostW_ = 0, hostH_ = 0;  // the host's size for the editor (Windows: pixels; macOS: points)
     bool   open_ = false, child_ = false;
     FontSet                      fonts_;
     std::shared_ptr<const Image> frameArt_;

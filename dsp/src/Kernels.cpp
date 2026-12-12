@@ -1,9 +1,12 @@
 #include "hybrid/dsp/Kernels.hpp"
 
-#include <immintrin.h>
-
 #include <cmath>
 #include <cstring>
+
+// Windows (MSVC /arch:AVX2): hand-written AVX2 + FMA. Elsewhere (Mac: Apple silicon and Intel, one
+// universal binary) the plain loops below, which the compiler vectorises for the CPU it targets.
+#if defined(__AVX2__)
+#include <immintrin.h>
 
 namespace hc::dsp {
 
@@ -109,3 +112,57 @@ double sumSquares(const float* src, std::size_t n) noexcept {
 }
 
 } // namespace hc::dsp
+
+#else // portable path
+
+namespace hc::dsp {
+
+void clear(float* dst, std::size_t n) noexcept {
+    if (n) std::memset(dst, 0, n * sizeof(float));
+}
+
+void copy(float* dst, const float* src, std::size_t n) noexcept {
+    if (dst != src && n) std::memcpy(dst, src, n * sizeof(float));
+}
+
+void scale(float* dst, float g, std::size_t n) noexcept {
+    for (std::size_t i = 0; i < n; ++i) dst[i] *= g;
+}
+
+// Same gain law as the AVX2 path: g0 + step * index for every sample (no running sum).
+void scaleRamp(float* dst, float g0, float g1, std::size_t n) noexcept {
+    if (n == 0) return;
+    if (g0 == g1) { scale(dst, g0, n); return; }
+    const float step = (g1 - g0) / static_cast<float>(n);
+    for (std::size_t i = 0; i < n; ++i) dst[i] *= std::fma(static_cast<float>(i), step, g0);
+}
+
+void mixAdd(float* dst, const float* src, float g, std::size_t n) noexcept {
+    for (std::size_t i = 0; i < n; ++i) dst[i] = std::fma(src[i], g, dst[i]);
+}
+
+void mixAddRamp(float* dst, const float* src, float g0, float g1, std::size_t n) noexcept {
+    if (n == 0) return;
+    if (g0 == g1) { mixAdd(dst, src, g0, n); return; }
+    const float step = (g1 - g0) / static_cast<float>(n);
+    for (std::size_t i = 0; i < n; ++i) dst[i] = std::fma(src[i], std::fma(static_cast<float>(i), step, g0), dst[i]);
+}
+
+float peakAbs(const float* src, std::size_t n) noexcept {
+    float peak = 0.0f;
+    for (std::size_t i = 0; i < n; ++i) {
+        const float a = std::fabs(src[i]);
+        if (a > peak) peak = a;
+    }
+    return peak;
+}
+
+double sumSquares(const float* src, std::size_t n) noexcept {
+    double sum = 0.0;
+    for (std::size_t i = 0; i < n; ++i) sum += static_cast<double>(src[i]) * src[i];
+    return sum;
+}
+
+} // namespace hc::dsp
+
+#endif

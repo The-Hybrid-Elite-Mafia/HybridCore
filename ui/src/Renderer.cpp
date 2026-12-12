@@ -236,7 +236,9 @@ bool Renderer::init(int wantSamples, std::string* error) {
 }
 
 void Renderer::shutdown() noexcept {
-    if (!glDeleteProgram) return;   // GL never loaded
+#if defined(_WIN32)
+    if (!glDeleteProgram) return;   // GL never loaded (macOS links GL directly: always there)
+#endif
     for (Target* t : {&msaa_, &static_, &scene_, &bloomA_, &bloomB_, &wideA_, &wideB_, &capture_}) freeTarget(*t);
     targetBytes_ = 0;
     for (unsigned int* t : {&chassisTex_, &partsTex_, &fontTex_, &panelTex_, &atlasTex_})

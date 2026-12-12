@@ -6,8 +6,11 @@
 #include "hybrid/core/Config.hpp"
 
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
 #include <malloc.h>
+#endif
 #include <new>
 #include <type_traits>
 #include <utility>
@@ -40,7 +43,13 @@ public:
     void allocate(std::size_t count) {
         release();
         if (count == 0) return;
+#if defined(_WIN32)
         void* p = ::_aligned_malloc(count * sizeof(T), kCacheLine);
+#else
+        // aligned_alloc needs a size that is a multiple of the alignment.
+        const std::size_t bytes = (count * sizeof(T) + kCacheLine - 1) / kCacheLine * kCacheLine;
+        void* p = std::aligned_alloc(kCacheLine, bytes);
+#endif
         if (!p) throw std::bad_alloc{};
         std::memset(p, 0, count * sizeof(T));
         data_ = static_cast<T*>(p);
@@ -59,7 +68,11 @@ public:
 
 private:
     void release() noexcept {
+#if defined(_WIN32)
         if (data_) ::_aligned_free(data_);
+#else
+        if (data_) std::free(data_);
+#endif
         data_ = nullptr;
         size_ = 0;
     }

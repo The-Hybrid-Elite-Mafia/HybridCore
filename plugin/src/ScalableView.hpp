@@ -12,7 +12,7 @@
 #include "pluginterfaces/gui/iplugviewcontentscalesupport.h"
 #include "public.sdk/source/common/pluginview.h"
 
-#include <windows.h>
+#include "hybrid/ui/GlWindow.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -22,10 +22,11 @@ namespace hc::vst3view {
 class ScalableView : public Steinberg::CPluginView, public Steinberg::IPlugViewContentScaleSupport {
 public:
     // baseW x baseH: the faceplate's pixel size at scale 1. startScale: the size it opens at on this computer
-    // (already includes Windows display scaling).
+    // (already includes Windows display scaling; on a Mac sizes are points and Retina is handled by the window).
     ScalableView(float baseW, float baseH, float startScale) : baseW_(baseW), baseH_(baseH) {
-        const UINT dpi = ::GetDpiForSystem();
-        content_ = dpi ? static_cast<float>(dpi) / 96.0f : 1.0f;
+        int workW = 0, workH = 0;
+        float display = 1.0f;
+        content_ = ui::GlWindow::workArea(workW, workH, display) ? display : 1.0f;
         logical_ = startScale / content_;
         scale_ = clampScale(startScale);
         const Steinberg::ViewRect r = rectFor(scale_);
@@ -77,10 +78,11 @@ protected:
     // The largest scale whose window fits 90 % of the work area's width and 85 % of its height (the host's
     // title bar and buttons go around it): the same rule the faceplates open with.
     [[nodiscard]] float screenFit() const noexcept {
-        RECT work{};
-        if (!::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0) || work.right <= work.left || work.bottom <= work.top) return kMaxScale;
-        return std::max(kMinScale, std::min(0.9f * static_cast<float>(work.right - work.left) / baseW_,
-                                            0.85f * static_cast<float>(work.bottom - work.top) / baseH_));
+        int workW = 0, workH = 0;
+        float display = 1.0f;
+        if (!ui::GlWindow::workArea(workW, workH, display)) return kMaxScale;
+        return std::max(kMinScale, std::min(0.9f * static_cast<float>(workW) / baseW_,
+                                            0.85f * static_cast<float>(workH) / baseH_));
     }
 
 private:

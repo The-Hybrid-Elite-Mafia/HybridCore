@@ -4,8 +4,25 @@
 # =============================================================================
 include_guard(GLOBAL)
 
+# ---- macOS: plug-ins only (HEM Suite, HEM WAVE) -----------------------------
+# The Hybrid Core app, its audio engine and devices stay Windows-only. On a Mac only the parts the
+# plug-ins need are built: one universal binary (Apple silicon + Intel), VST3 and Audio Unit.
+if(APPLE)
+    set(HC_MAC_PLUGINS_ONLY ON)
+    set(CMAKE_CXX_STANDARD 23)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    add_library(hc_build_flags INTERFACE)
+    add_library(hc::build_flags ALIAS hc_build_flags)
+    target_compile_options(hc_build_flags INTERFACE
+        -Wall -Wextra -Wno-unused-parameter
+        $<$<CONFIG:Release>:-O3>)
+    target_compile_definitions(hc_build_flags INTERFACE $<$<CONFIG:Release>:NDEBUG>)
+    return()
+endif()
+
 if(NOT WIN32)
-    message(FATAL_ERROR "[HybridCore] Target system must be Windows.")
+    message(FATAL_ERROR "[HybridCore] Target system must be Windows (or macOS for the plug-ins).")
 endif()
 
 if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")

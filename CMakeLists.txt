@@ -4,9 +4,13 @@
 # =============================================================================
 cmake_minimum_required(VERSION 3.28)
 
-# Hard stop before any toolchain is probed. No macOS, no Linux, no cross builds.
-if(NOT CMAKE_HOST_WIN32)
-    message(FATAL_ERROR "[HybridCore] Windows host required. CoreAudio/ALSA/JACK are not supported by design.")
+# Hard stop before any toolchain is probed. Windows builds everything; a Mac builds the plug-ins only
+# (HEM Suite, HEM WAVE as VST3 + Audio Unit). No Linux, no cross builds.
+if(CMAKE_HOST_APPLE)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Universal binary: Apple silicon + Intel")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Oldest macOS the plug-ins run on")
+elseif(NOT CMAKE_HOST_WIN32)
+    message(FATAL_ERROR "[HybridCore] Windows host required (a Mac builds the plug-ins only). ALSA/JACK are not supported by design.")
 endif()
 
 # Only the two configs this rig ever ships.
@@ -16,14 +20,37 @@ set(CMAKE_CONFIGURATION_TYPES "Debug;Release" CACHE STRING "HybridCore configura
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" HC_VERSION)
 string(STRIP "${HC_VERSION}" HC_VERSION)
 
+if(APPLE)
+    set(HC_LANGUAGES CXX OBJCXX)
+else()
+    set(HC_LANGUAGES CXX RC)
+endif()
 project(HybridCore
     VERSION ${HC_VERSION}
     DESCRIPTION "Hybrid Elite Mafia real-time audio framework (GPLv3)"
-    LANGUAGES CXX RC)
+    LANGUAGES ${HC_LANGUAGES})
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 
 include(HybridCorePlatform)   # MSVC/x64 enforcement + rig compile flags (hc::build_flags)
+
+if(HC_MAC_PLUGINS_ONLY)
+    # macOS: the libraries the plug-ins use, then the plug-ins (VST3 + AU). No app, engine, devices or ASIO.
+    add_subdirectory(core)
+    add_subdirectory(dsp)
+    add_subdirectory(analysis)
+    add_subdirectory(fx)
+    add_subdirectory(synth)
+    add_subdirectory(params)
+    add_subdirectory(forge)
+    add_subdirectory(ui)
+    option(HC_BUILD_APPS "Build the plug-ins (macOS: there is no app)" ON)
+    option(HC_BUILD_VST3 "Build the VST3 + Audio Unit plug-ins (fetches the MIT-licensed Steinberg VST3 SDK)" OFF)
+    if(HC_BUILD_APPS AND HC_BUILD_VST3)
+        add_subdirectory(plugin)
+    endif()
+    return()
+endif()
 
 option(HC_REQUIRE_ASIO_SDK "Fail configuration if the Steinberg ASIO SDK is missing" OFF)
 # ASIO: Steinberg's SDK is dual-licensed (GPLv3 or Steinberg proprietary). The Hybrid Core is GPLv3, so apps built

@@ -5,6 +5,23 @@
 
 namespace hc::gl {
 
+#if defined(__APPLE__)
+
+// macOS links every GL 3.3 entry point from the OpenGL framework: nothing to load.
+const char* loadFunctions() noexcept { return nullptr; }
+
+bool hasExtension(const char* ext) noexcept {
+    GLint n = 0;
+    ::glGetIntegerv(kNumExtensions, &n);
+    for (GLint i = 0; i < n; ++i) {
+        const auto* e = reinterpret_cast<const char*>(::glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
+        if (e && std::strcmp(e, ext) == 0) return true;
+    }
+    return false;
+}
+
+#else
+
 #define HC_GL_DEFINE(ret, name, args) PFN_##name name = nullptr;
 HC_GL_FUNCS(HC_GL_DEFINE)
 #undef HC_GL_DEFINE
@@ -41,5 +58,7 @@ bool hasExtension(const char* ext) noexcept {
     }
     return false;
 }
+
+#endif
 
 } // namespace hc::gl
