@@ -21,7 +21,7 @@ on:
         default: "mac-plugins"
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -117,6 +117,23 @@ jobs:
           done < au.txt
           echo "auval after install: $pass passed, $fail failed"
           [ "$fail" -eq 0 ] && [ "$pass" -eq 157 ]
+
+      - name: Public release (only when tools/mac/pkg/publish-release.txt names a tag)
+        if: hashFiles('tools/mac/pkg/publish-release.txt') != ''
+        run: |
+          set -euo pipefail
+          tag=$(tr -d ' \r\n' < tools/mac/pkg/publish-release.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber "out/HEM-Plugins-Mac-$VERSION.pkg" out/README-MAC.txt \
+               out/LICENSE-HEM-GPLv3.txt out/LICENSE-VST3-SDK.txt out/LICENSE-AudioUnitSDK.txt
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --latest=false \
+               --title "HEM Plug-ins for Mac $VERSION (free, VST3 + Audio Unit)" \
+               --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md \
+               "out/HEM-Plugins-Mac-$VERSION.pkg" out/README-MAC.txt \
+               out/LICENSE-HEM-GPLv3.txt out/LICENSE-VST3-SDK.txt out/LICENSE-AudioUnitSDK.txt
+          fi
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
 
       - name: Zip for download
         run: |
