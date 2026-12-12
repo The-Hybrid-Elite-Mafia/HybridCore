@@ -761,20 +761,32 @@ void AUWrapper::loadVST3Module ()
 				pluginPath.fromCFStringRef (pluginNameStr);
 				if (!pluginPath.getChar (0) != STR ('/'))
 				{
-					FSRef fsRef;
-					if (FSFindFolder (kLocalDomain, kAudioPlugInsFolderType, false, &fsRef) ==
-					    noErr)
+					// HEM: look in /Library/Audio/Plug-Ins/VST3 first, then in the user's own
+					// ~/Library/Audio/Plug-Ins/VST3 (MAC_INSTALL.command installs there, no admin
+					// password). The first folder that holds the bundle wins.
+					NSString* found = nil;
+					const short domains[] = {kLocalDomain, kUserDomain};
+					for (short domain : domains)
 					{
+						FSRef fsRef;
+						if (FSFindFolder (domain, kAudioPlugInsFolderType, false, &fsRef) != noErr)
+							continue;
 						NSURL* url = (NSURL*)CFURLCreateFromFSRef (nullptr, &fsRef);
-						if (url)
+						if (!url)
+							continue;
+						NSString* candidate = [[[url path] stringByAppendingPathComponent:@"VST3"]
+						    stringByAppendingPathComponent:(NSString*)pluginNameStr];
+						[url release];
+						if (found == nil)
+							found = candidate; // nothing installed anywhere: first folder, as before
+						if ([[NSFileManager defaultManager] fileExistsAtPath:candidate])
 						{
-							String basePath ([[url path] UTF8String]);
-							basePath.toWideString (kCP_Utf8);
-							pluginPath.insertAt (0, STR ("/VST3/"));
-							pluginPath.insertAt (0, basePath);
-							[url release];
+							found = candidate;
+							break;
 						}
 					}
+					if (found != nil)
+						pluginPath.fromCFStringRef ((CFStringRef)found);
 				}
 			}
 
