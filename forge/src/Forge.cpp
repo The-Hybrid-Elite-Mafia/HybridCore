@@ -3,6 +3,8 @@
 #include "hybrid/params/ParameterTree.hpp"
 
 #include <charconv>
+#include <locale>
+#include <sstream>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -101,8 +103,19 @@ void addForgeParameters(params::ParameterTree& tree) {
 // ---- song text ----
 namespace {
 bool parseFloat(std::string_view s, float& v) {
+#if defined(_WIN32)
     const auto r = std::from_chars(s.data(), s.data() + s.size(), v);
     return r.ec == std::errc() && std::isfinite(v);
+#else
+    // Apple's standard library has no floating-point from_chars before macOS 13.3: read with the "C" locale
+    // (always a '.' decimal point, whatever language the Mac is set to). Like from_chars, a valid prefix counts.
+    std::istringstream in{std::string(s)};
+    in.imbue(std::locale::classic());
+    float x = 0.0f;
+    if (!(in >> x) || !std::isfinite(x)) return false;
+    v = x;
+    return true;
+#endif
 }
 bool parseInt(std::string_view s, int& v) {
     const auto r = std::from_chars(s.data(), s.data() + s.size(), v);
