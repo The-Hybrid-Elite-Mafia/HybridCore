@@ -5,16 +5,23 @@ Every HEM plug-in for Mac: HEM Suite (22), HEM WAVE, The Hybrid Core, HEM Dark M
 - Apple-silicon (M1 and newer) and Intel Macs, macOS 11 Big Sur or newer.
 - VST3 for Ableton Live, FL Studio, Cubase, Reaper, Studio One, Bitwig. Audio Unit for Logic Pro, GarageBand, MainStage.
 
-## Install
-1. Download **HEM-Plugins-Mac-1.0.0.pkg** below and double-click it.
-2. This installer is not signed by Apple yet, so macOS will block it the first time. Open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** next to the HEM installer message, then click Open.
-3. Click through the installer and type your Mac password when asked.
-4. Restart your music app (or rescan plug-ins). In Logic the Audio Units are under **HEMm**.
+## Install (pick one)
 
-Full steps, file locations and uninstall: **README-MAC.txt** below.
+### Easiest: the ZIP (no password)
+1. Download **HEM-Plugins-Mac-1.0.0.zip** below and double-click it to unzip.
+2. In the unzipped folder, double-click **MAC_INSTALL.command**.
+3. If macOS says it's from an unidentified developer: click Done/OK, open **System Settings > Privacy & Security**, scroll down, click **Open Anyway** (only once), then double-click MAC_INSTALL.command again. It installs every plug-in into your own plug-in folders and ends with "DONE!".
+4. Restart your DAW. In Logic the Audio Units are under **HEMm**.
+
+### Or: the installer package
+1. Download **HEM-Plugins-Mac-1.0.0.pkg** and double-click it.
+2. Same "Open Anyway" step as above the first time, then click through and type your Mac password when asked (it installs for all users).
+3. Restart your DAW.
+
+Use one or the other, not both. Full details: **README-MAC.txt** (and READ_ME_FIRST_MAC.txt inside the ZIP).
 
 ## What was checked
-On GitHub's macOS test machines: the installer installs cleanly, Apple's Audio Unit validator (`auval -strict`) passes all 157 after install, and Steinberg's VST3 validator passes every test. Every plug-in is built for both Apple-silicon and Intel.
+On GitHub's macOS test machines: the .pkg installs cleanly and Apple's Audio Unit validator (`auval -strict`) passes all 157 after install; on a second, empty test Mac the ZIP is unzipped with macOS's own tool, MAC_INSTALL.command is run, and `auval -strict` again passes all 157 from the user folders; and Steinberg's VST3 validator passes every test. Every plug-in is built for both Apple-silicon and Intel.
 
 Not checked yet: use inside a music app on a real Mac with a screen (faceplate drawing on Retina displays).
 

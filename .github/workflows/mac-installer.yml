@@ -118,29 +118,96 @@ jobs:
           echo "auval after install: $pass passed, $fail failed"
           [ "$fail" -eq 0 ] && [ "$pass" -eq 157 ]
 
-      - name: Public release (only when tools/mac/pkg/publish-release.txt names a tag)
-        if: hashFiles('tools/mac/pkg/publish-release.txt') != ''
+      - name: One-click ZIP (MAC_INSTALL.command, no password)
         run: |
           set -euo pipefail
-          tag=$(tr -d ' \r\n' < tools/mac/pkg/publish-release.txt)
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md
-            gh release upload "$tag" --clobber "out/HEM-Plugins-Mac-$VERSION.pkg" out/README-MAC.txt \
-               out/LICENSE-HEM-GPLv3.txt out/LICENSE-VST3-SDK.txt out/LICENSE-AudioUnitSDK.txt
-          else
-            gh release create "$tag" --target "$GITHUB_SHA" --latest=false \
-               --title "HEM Plug-ins for Mac $VERSION (free, VST3 + Audio Unit)" \
-               --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md \
-               "out/HEM-Plugins-Mac-$VERSION.pkg" out/README-MAC.txt \
-               out/LICENSE-HEM-GPLv3.txt out/LICENSE-VST3-SDK.txt out/LICENSE-AudioUnitSDK.txt
-          fi
-          gh release view "$tag" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
-
-      - name: Zip for download
-        run: |
-          cd out && ditto -c -k --keepParent . "../HEM-Plugins-Mac-$VERSION.zip"
+          z="HEM-Plugins-Mac-$VERSION"
+          mkdir -p "zip/$z"
+          cp -R pkgroot/Library/Audio/Plug-Ins/VST3 "zip/$z/VST3"
+          cp -R pkgroot/Library/Audio/Plug-Ins/Components "zip/$z/Components"
+          cp tools/mac/zip/MAC_INSTALL.command tools/mac/zip/READ_ME_FIRST_MAC.txt "zip/$z/"
+          cp extras/LICENSE-*.txt "zip/$z/"
+          chmod 755 "zip/$z/MAC_INSTALL.command"
+          (cd zip && ditto -c -k --sequesterRsrc --keepParent "$z" "../$z.zip")
+          ls -l "$z.zip"
+          # the executable bit must survive inside the ZIP
+          zipinfo "$z.zip" "$z/MAC_INSTALL.command"
+          zipinfo "$z.zip" "$z/MAC_INSTALL.command" | grep -q '^-rwxr-xr-x'
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HEM-Plugins-Mac-${{ env.VERSION }}
-          path: HEM-Plugins-Mac-${{ env.VERSION }}.zip
+          name: mac-release-files
+          path: |
+            out/HEM-Plugins-Mac-*.pkg
+            out/README-MAC.txt
+            out/LICENSE-*.txt
+            HEM-Plugins-Mac-*.zip
+
+  zip-test:
+    # a fresh Mac with nothing installed: unzip like a user would, run MAC_INSTALL.command, check every Audio Unit
+    needs: pkg
+    runs-on: macos-15
+    env:
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-release-files
+          path: files
+      - name: Unzip with macOS's own unzip and run MAC_INSTALL.command
+        run: |
+          set -euo pipefail
+          mkdir t && ditto -x -k "files/HEM-Plugins-Mac-$VERSION.zip" t
+          ls -l "t/HEM-Plugins-Mac-$VERSION"
+          test -x "t/HEM-Plugins-Mac-$VERSION/MAC_INSTALL.command"
+          ls /Library/Audio/Plug-Ins/VST3 /Library/Audio/Plug-Ins/Components 2>/dev/null | grep -i hem && { echo "system folders not empty"; exit 1; } || true
+          "t/HEM-Plugins-Mac-$VERSION/MAC_INSTALL.command" < /dev/null | tee install.log
+          grep -q "DONE! Restart your DAW to use your plugins." install.log
+          echo "user VST3: $(ls -d ~/Library/Audio/Plug-Ins/VST3/*.vst3 | wc -l | tr -d ' ')"
+          echo "user AU:   $(ls -d ~/Library/Audio/Plug-Ins/Components/*.component | wc -l | tr -d ' ')"
+          for b in ~/Library/Audio/Plug-Ins/VST3/*.vst3 ~/Library/Audio/Plug-Ins/Components/*.component; do
+            codesign --verify --deep "$b"
+          done
+          echo "all installed bundles: ad-hoc signature OK"
+      - name: auval on every Audio Unit (user folder only, no admin install)
+        run: |
+          set +e
+          sleep 5
+          auval -a | grep HEMm > au.txt
+          echo "registered HEM components: $(wc -l < au.txt | tr -d ' ')"
+          pass=0; fail=0
+          while read -r type sub manu rest; do
+            if auval -strict -v "$type" "$sub" "$manu" > /tmp/auval.log 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $type $sub $rest"; tail -15 /tmp/auval.log; fi
+          done < au.txt
+          echo "auval after MAC_INSTALL.command: $pass passed, $fail failed"
+          [ "$fail" -eq 0 ] && [ "$pass" -eq 157 ]
+
+  publish:
+    needs: [pkg, zip-test]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-release-files
+          path: files
+      - name: Public release (tag named in tools/mac/pkg/publish-release.txt)
+        run: |
+          set -euo pipefail
+          [ -f tools/mac/pkg/publish-release.txt ] || { echo "no publish-release.txt: not publishing"; exit 0; }
+          tag=$(tr -d ' \r\n' < tools/mac/pkg/publish-release.txt)
+          assets=(files/out/HEM-Plugins-Mac-$VERSION.pkg "files/HEM-Plugins-Mac-$VERSION.zip" files/out/README-MAC.txt
+                  files/out/LICENSE-HEM-GPLv3.txt files/out/LICENSE-VST3-SDK.txt files/out/LICENSE-AudioUnitSDK.txt)
+          ls -l "${assets[@]}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md
+            gh release upload "$tag" --clobber "${assets[@]}"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --latest=false \
+               --title "HEM Plug-ins for Mac $VERSION (free, VST3 + Audio Unit)" \
+               --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md "${assets[@]}"
+          fi
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size)")'
