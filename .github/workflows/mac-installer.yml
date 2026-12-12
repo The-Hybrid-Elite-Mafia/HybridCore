@@ -6,6 +6,9 @@ name: mac-installer
 # (no paid developer ID); the README tells people the "Open Anyway" step.
 
 on:
+  push:
+    branches: [mac-plugins]
+    paths: ["tools/mac/pkg/**", ".github/workflows/mac-installer.yml"]
   workflow_dispatch:
     inputs:
       version:
@@ -26,8 +29,8 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ inputs.version }}
-      BRANCH: ${{ inputs.branch }}
+      VERSION: ${{ inputs.version || '1.0.0' }}
+      BRANCH: ${{ inputs.branch || 'mac-plugins' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -121,5 +124,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HEM-Plugins-Mac-${{ inputs.version }}
-          path: HEM-Plugins-Mac-${{ inputs.version }}.zip
+          name: HEM-Plugins-Mac-${{ env.VERSION }}
+          path: HEM-Plugins-Mac-${{ env.VERSION }}.zip
