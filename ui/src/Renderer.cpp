@@ -236,7 +236,7 @@ bool Renderer::init(int wantSamples, std::string* error) {
 }
 
 void Renderer::shutdown() noexcept {
-#if defined(_WIN32)
+#if !defined(__APPLE__)
     if (!glDeleteProgram) return;   // GL never loaded (macOS links GL directly: always there)
 #endif
     for (Target* t : {&msaa_, &static_, &scene_, &bloomA_, &bloomB_, &wideA_, &wideB_, &capture_}) freeTarget(*t);
