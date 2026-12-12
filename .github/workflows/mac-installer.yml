@@ -1,0 +1,125 @@
+name: mac-installer
+
+# One free Mac installer (.pkg) with every HEM plug-in (VST3 + Audio Unit).
+# Takes the finished, tested plug-ins from the last green mac-plugins run of
+# HybridCore, HEM-Dark-Matter-Series and HEM-Elite-Rack. Not signed by Apple
+# (no paid developer ID); the README tells people the "Open Anyway" step.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Installer version"
+        required: true
+        default: "1.0.0"
+      branch:
+        description: "Branch the plug-ins were built from"
+        required: true
+        default: "mac-plugins"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pkg:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch the tested plug-ins
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          for repo in HybridCore HEM-Dark-Matter-Series HEM-Elite-Rack; do
+            rid=$(gh api "repos/The-Hybrid-Elite-Mafia/$repo/actions/workflows/mac-plugins.yml/runs?branch=$BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id')
+            sha=$(gh api "repos/The-Hybrid-Elite-Mafia/$repo/actions/runs/$rid" --jq '.head_sha')
+            echo "$repo: run $rid, commit $sha" | tee -a dl/sources.txt
+            gh run download "$rid" -R "The-Hybrid-Elite-Mafia/$repo" -D "dl/$repo"
+          done
+          find dl -maxdepth 3 | head -50
+
+      - name: Lay out the payload
+        run: |
+          set -euo pipefail
+          root=pkgroot/Library/Audio/Plug-Ins
+          mkdir -p "$root/VST3" "$root/Components"
+          find dl -type d -name '*.vst3' -prune -exec cp -R {} "$root/VST3/" \;
+          find dl -type d -name '*.component' -prune -exec cp -R {} "$root/Components/" \;
+          # artifacts drop the executable bit; put it back on every binary
+          find "$root" -path '*/Contents/MacOS/*' -type f -exec chmod 755 {} \;
+          vst=$(ls -d "$root"/VST3/*.vst3 | wc -l | tr -d ' ')
+          au=$(ls -d "$root"/Components/*.component | wc -l | tr -d ' ')
+          echo "VST3 bundles: $vst"; ls "$root/VST3"
+          echo "Audio Units: $au"
+          [ "$vst" -eq 5 ] && [ "$au" -eq 157 ]
+          for b in "$root"/VST3/*.vst3 "$root"/Components/*.component; do
+            codesign --verify --deep "$b" || { echo "bad signature: $b"; exit 1; }
+            lipo -archs "$b"/Contents/MacOS/* | grep -q 'x86_64 arm64' || { echo "not universal: $b"; exit 1; }
+          done
+          echo "all bundles: ad-hoc signature OK, x86_64 + arm64"
+
+      - name: Licences
+        run: |
+          set -euo pipefail
+          mkdir -p extras
+          cp LICENSE extras/LICENSE-HEM-GPLv3.txt
+          cp tools/mac/pkg/LICENSE-VST3-SDK.txt tools/mac/pkg/LICENSE-AudioUnitSDK.txt extras/
+          cp tools/mac/pkg/README-MAC.txt extras/README-MAC.txt
+          cp dl/sources.txt extras/BUILT-FROM.txt
+          head -3 extras/LICENSE-VST3-SDK.txt extras/LICENSE-AudioUnitSDK.txt
+          { cat extras/LICENSE-HEM-GPLv3.txt; printf '\n\n==== Steinberg VST3 SDK ====\n\n'; cat extras/LICENSE-VST3-SDK.txt;
+            printf '\n\n==== Apple AudioUnitSDK ====\n\n'; cat extras/LICENSE-AudioUnitSDK.txt; } > tools/mac/pkg/resources/license.txt
+
+      - name: Build the .pkg
+        run: |
+          set -euo pipefail
+          pkgbuild --root pkgroot --install-location / --identifier com.hybridelitemafia.hemplugins \
+                   --version "$VERSION" --scripts tools/mac/pkg/scripts component.pkg
+          cat > distribution.xml <<XML
+          <?xml version="1.0" encoding="utf-8"?>
+          <installer-gui-script minSpecVersion="2">
+            <title>HEM Plug-ins for Mac $VERSION</title>
+            <welcome file="welcome.html"/>
+            <license file="license.txt"/>
+            <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+            <os-version min="11.0"/>
+            <choices-outline><line choice="main"/></choices-outline>
+            <choice id="main" title="HEM Plug-ins"><pkg-ref id="com.hybridelitemafia.hemplugins"/></choice>
+            <pkg-ref id="com.hybridelitemafia.hemplugins" version="$VERSION">component.pkg</pkg-ref>
+          </installer-gui-script>
+          XML
+          sed -i '' 's/^          //' distribution.xml
+          mkdir -p out
+          productbuild --distribution distribution.xml --resources tools/mac/pkg/resources --package-path . \
+                       "out/HEM-Plugins-Mac-$VERSION.pkg"
+          cp extras/* out/
+          ls -l out
+
+      - name: Install it on this Mac and check every Audio Unit
+        run: |
+          set +e
+          sudo installer -pkg "out/HEM-Plugins-Mac-$VERSION.pkg" -target /
+          ls /Library/Audio/Plug-Ins/VST3
+          killall -9 AudioComponentRegistrar 2>/dev/null; sleep 5
+          auval -a | grep HEMm > au.txt
+          echo "registered HEM components: $(wc -l < au.txt | tr -d ' ')"
+          pass=0; fail=0
+          while read -r type sub manu rest; do
+            if auval -strict -v "$type" "$sub" "$manu" > /tmp/auval.log 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $type $sub $rest"; tail -15 /tmp/auval.log; fi
+          done < au.txt
+          echo "auval after install: $pass passed, $fail failed"
+          [ "$fail" -eq 0 ] && [ "$pass" -eq 157 ]
+
+      - name: Zip for download
+        run: |
+          cd out && ditto -c -k --keepParent . "../HEM-Plugins-Mac-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HEM-Plugins-Mac-${{ inputs.version }}
+          path: HEM-Plugins-Mac-${{ inputs.version }}.zip

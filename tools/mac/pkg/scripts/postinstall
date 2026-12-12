@@ -1,0 +1,10 @@
+#!/bin/sh
+# After the files are copied: clear the download "quarantine" mark from the HEM plug-ins
+# and make macOS look at the new Audio Units again.
+for d in /Library/Audio/Plug-Ins/VST3 /Library/Audio/Plug-Ins/Components; do
+  for p in "$d"/HEM*.vst3 "$d"/HEM*.component "$d"/"The Hybrid Core".vst3 "$d"/"The Hybrid Core".component; do
+    [ -e "$p" ] && /usr/bin/xattr -dr com.apple.quarantine "$p" 2>/dev/null
+  done
+done
+/usr/bin/killall -9 AudioComponentRegistrar 2>/dev/null
+exit 0
