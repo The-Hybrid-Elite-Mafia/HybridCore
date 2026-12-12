@@ -18,5 +18,12 @@ On GitHub's macOS test machines: the installer installs cleanly, Apple's Audio U
 
 Not checked yet: use inside a music app on a real Mac with a screen (faceplate drawing on Retina displays).
 
+## Tried them? Please tell us
+These are the first Mac versions and we haven't seen them in a music app on a real Mac yet. If you try them, please **[open a note here](https://github.com/The-Hybrid-Elite-Mafia/HybridCore/issues/new)**, good or bad, with:
+- your Mac (Apple-silicon or Intel) and macOS version
+- your music app, and VST3 or Audio Unit
+- which plug-in, and a screenshot of its window if you can
+- anything wrong: blurry or cut-off faceplate, knobs that don't move, no sound, crashes, or the plug-in not showing up
+
 ## Licences
 HEM plug-ins: GNU GPL v3. Built with the Steinberg VST3 SDK (MIT) and Apple AudioUnitSDK (Apache 2.0); the licence texts are attached. VST is a registered trademark of Steinberg Media Technologies GmbH.

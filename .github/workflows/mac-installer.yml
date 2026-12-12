@@ -124,6 +124,7 @@ jobs:
           set -euo pipefail
           tag=$(tr -d ' \r\n' < tools/mac/pkg/publish-release.txt)
           if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file tools/mac/pkg/RELEASE-NOTES-MAC.md
             gh release upload "$tag" --clobber "out/HEM-Plugins-Mac-$VERSION.pkg" out/README-MAC.txt \
                out/LICENSE-HEM-GPLv3.txt out/LICENSE-VST3-SDK.txt out/LICENSE-AudioUnitSDK.txt
           else

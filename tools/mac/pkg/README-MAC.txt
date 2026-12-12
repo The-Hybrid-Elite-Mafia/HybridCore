@@ -24,6 +24,19 @@ WHERE THE FILES GO
 
   The Audio Units load the VST3 files, so do not delete the VST3 folder items.
 
+PLEASE TELL US HOW THEY LOOK AND WORK
+  These are the first Mac versions. They passed Apple's and Steinberg's automatic
+  checks, but we have not seen them inside a music app on a real Mac yet.
+  If you try them, please let us know - good or bad:
+    https://github.com/The-Hybrid-Elite-Mafia/HybridCore/issues/new
+  Helpful to include:
+    - your Mac (Apple-silicon M1/M2/M3/M4 or Intel) and macOS version
+    - your music app (Logic, Ableton, FL Studio, ...) and VST3 or Audio Unit
+    - which plug-in, and a screenshot of its window if you can
+    - anything that looks wrong: blurry or cut-off faceplate, knobs that don't
+      move, no sound, crashes, or the plug-in not showing up
+  Thank you - Hybrid Elite Mafia
+
 UNINSTALL
   Delete the HEM .vst3 files and the HEM .component files from the two folders above.
 
