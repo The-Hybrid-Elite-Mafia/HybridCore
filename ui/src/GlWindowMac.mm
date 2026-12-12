@@ -17,9 +17,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace hc::ui {
-struct GlWindow::Impl;
-}
+// Apple marks NSOpenGL* deprecated (since 10.14) but ships it on every Mac, Intel and Apple silicon.
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 using hc::ui::InputEvent;
 
